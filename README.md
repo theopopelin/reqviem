@@ -10,11 +10,10 @@ Reqviem plays audio from YouTube links directly in Discord voice channels, with 
 - Pause and Resume, Skip tracks
 - Manage per-server queues, Stop and clear queue, Shuffle the queue
 
-- Dockerized for deployment, you can just run it with your own python environment if you don't use Docker,
- 
-in this case, just directly run `reqviem.py`
+- Dockerized for deployment, you can just run it with your own python environment if you don't use Docker, in this case, just directly run `reqviem.py`
 - Python 3.12
 - discord.py
+- precisely davey 0.1.7 (davey 2.0 won't work with discord.py 2.7.1 for some reason)
 
 ## Setup
 
