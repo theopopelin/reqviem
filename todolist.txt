@@ -1,4 +1,4 @@
 TODO 
 
-add spotify support
 add title search
+add queue list embed
