@@ -97,6 +97,132 @@ def get_playlist_tracks(info: dict, requester: str) -> list[Track]:
 
     return tracks
 
+class QueuePagination(discord.ui.View):
+    TRACKS_PER_PAGE = 10
+
+    def __init__(
+        self,
+        interaction: discord.Interaction,
+        player,
+    ):
+        super().__init__(timeout=300)
+
+        self.owner_id = interaction.user.id
+        self.player = player
+        self.page = 0
+
+        self.update_buttons()
+
+    def get_pages(self):
+        return max(
+            1,
+            (len(self.player.queue) + self.TRACKS_PER_PAGE - 1)
+            // self.TRACKS_PER_PAGE,
+        )
+
+    def update_buttons(self):
+        total_pages = self.get_pages()
+
+        self.previous_button.disabled = self.page <= 0
+        self.next_button.disabled = self.page >= total_pages - 1
+
+    def build_embed(self):
+        embed = discord.Embed(
+            title="🎵 Music Queue",
+            color=discord.Color.blurple(),
+        )
+
+        if self.player.current:
+            embed.add_field(
+                name="Now playing",
+                value=f"🎶 {self.player.current.title}",
+                inline=False,
+            )
+
+        tracks = list(self.player.queue)
+        total_tracks = len(tracks)
+        total_pages = self.get_pages()
+
+        start = self.page * self.TRACKS_PER_PAGE
+        end = start + self.TRACKS_PER_PAGE
+        page_tracks = tracks[start:end]
+
+        if page_tracks:
+            queue_lines = [
+                f"`{start + index + 1}.` {track.title}"
+                for index, track in enumerate(page_tracks)
+            ]
+
+            embed.add_field(
+                name=f"Up next · {total_tracks} tracks",
+                value="\n".join(queue_lines),
+                inline=False,
+            )
+        elif not self.player.current:
+            embed.description = "The queue is empty."
+
+        embed.set_footer(
+            text=f"Page {self.page + 1}/{total_pages} · {total_tracks} tracks queued"
+        )
+
+        return embed
+
+    async def interaction_check(
+        self,
+        interaction: discord.Interaction,
+    ) -> bool:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "Only the user who opened this queue can navigate it.",
+                ephemeral=True,
+            )
+            return False
+
+        return True
+
+    @discord.ui.button(
+        label="Previous",
+        emoji="◀️",
+        style=discord.ButtonStyle.secondary,
+    )
+    async def previous_button(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button,
+    ):
+        self.page = max(0, self.page - 1)
+        self.update_buttons()
+
+        await interaction.response.edit_message(
+            embed=self.build_embed(),
+            view=self,
+        )
+
+    @discord.ui.button(
+        label="Next",
+        emoji="▶️",
+        style=discord.ButtonStyle.secondary,
+    )
+    async def next_button(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button,
+    ):
+        self.page = min(
+            self.get_pages() - 1,
+            self.page + 1,
+        )
+        self.update_buttons()
+
+        await interaction.response.edit_message(
+            embed=self.build_embed(),
+            view=self,
+        )
+
+    async def on_timeout(self):
+        for item in self.children:
+            if isinstance(item, discord.ui.Button):
+                item.disabled = True
 
 def register_commands(bot: commands.Bot):
 
@@ -245,31 +371,12 @@ def register_commands(bot: commands.Bot):
             )
             return
 
-        lines = []
+        view = QueuePagination(interaction, player)
 
-        if player.current:
-            lines.append(
-                f"🎵 **Playing :** {player.current.title}"
-            )
-
-        if player.queue:
-            lines.append("\n**Next up :**")
-
-            for index, track in enumerate(
-                list(player.queue)[:10],
-                start=1,
-            ):
-                lines.append(f"`{index}.` {track.title}")
-
-            if len(player.queue) > 10:
-                lines.append(
-                    f"... and {len(player.queue) - 10} others"
-                )
-
-        if not lines:
-            lines.append("Empty queue")
-
-        await interaction.response.send_message("\n".join(lines))
+        await interaction.response.send_message(
+            embed=view.build_embed(),
+            view=view,
+        )
 
     @bot.tree.command(
         name="shuffle",
