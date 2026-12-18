@@ -1,4 +1,3 @@
 TODO 
 
 add title search
-add queue list embed
